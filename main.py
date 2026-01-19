@@ -1,3 +1,6 @@
+import warnings
+warnings.filterwarnings('ignore')
+
 from utils.db import get_conn, insert_log, insert_session
 from core.log_parser import parse_log
 from core.session_builder import update_session
@@ -17,55 +20,56 @@ from reasoning.routine_generator import generate
 history = {}
 conn = get_conn()
 
-with open(datasample_logs.txt) as f
-    for line in f
+with open("data/sample_logs.txt") as f:
+    for line in f:
         log = parse_log(line)
         insert_log(conn, log)  # Insert every log
 
         session = update_session(log)
 
-        if security_alert(log[timestamp], log[board_id])
-            print(SECURITY ALERT, log[board_id], log[switch_id])
+        if security_alert(log["timestamp"], log["board_id"]):
+            print("SECURITY ALERT:", log["board_id"], log["switch_id"])
 
-        if session
-            insert_session(conn, session)  # Insert session
+        if session:
+            insert_session(conn, session)
 
-            key = context_key(session[board_id], session[switch_id])
-            history.setdefault(key, []).append(session[duration])
+            key = context_key(session["board_id"], session["switch_id"])
+            history.setdefault(key, []).append(session["duration"])
 
-            if len(history[key])  10
+            if len(history[key]) > 10:
                 train(key, history[key])
 
             pred = predict(key, history[key])
-            is_anomaly = anomaly(session[duration], pred)
+            is_anomaly = anomaly(session["duration"], pred)
             trust = trust_update(key, not is_anomaly)
             add(1 if is_anomaly else 0)
 
-            if drifted()
+            if drifted():
                 retrain(key, history[key])
 
-            # Energy forecast
-            energy_usage = energy(session[duration], session[switch_id])
-            print(key, duration, session[duration],
-                  pred, pred,
-                  anomaly, is_anomaly,
-                  trust, trust,
-                  energy (Wh), energy_usage)
+            energy_usage = energy(session["duration"], session["switch_id"])
+            print(key, "duration:", session["duration"],
+                  "pred:", pred,
+                  "anomaly:", is_anomaly,
+                  "trust:", trust,
+                  "energy (Wh):", energy_usage)
 
-            # Profile clustering (if enough data)
-            clusters = cluster_profiles(history[key])
-            if clusters
-                print(key, clusters, clusters)
+            if len(set(history[key])) >= 2:
+                clusters = cluster_profiles(history[key])
+                if clusters:
+                    print(key, "clusters:", clusters)
+            else:
+                print(key, "clusters: skipped (no variance)")
+                
+            pref_update(session["board_id"], {'usage_level': session["duration"] // 60})
 
-            # Mock preference update (e.g., infer 'usage_level' from duration)
-            pref_update(session[board_id], {'usage_level' session[duration]  60})  # Minutes
+unique_boards = set(int(key.split(':')[0]) for key in history.keys())
 
-# After processing all logs, example resolution and routine
-for board in set(h['board_id'] for h in history.values())  # Unique boards
+for board in unique_boards:
     prefs = pref_get(board)
-    if prefs
+    if prefs:
         resolved = resolve(prefs)
-        print(fResolved preference for board {board} {resolved})
+        print(f"Resolved preference for board {board}: {resolved}")
 
     routine = generate(board)
     print(routine)
